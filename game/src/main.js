@@ -109,6 +109,9 @@ class Game {
     this.timeLeft = CLOCK;
     this.finishAt = null;
     this.highlight = null;
+    this.pinnedHighlight = null;
+    this.activePlant = { name: '—', state: 'mine stone for seeds' };
+    this.shotEmit = 0;
     this.mineCooldown = 0;
     this.placeCooldown = 0;
     this.state = 'title';
@@ -260,6 +263,7 @@ class Game {
     this.particles.burst(x + 0.5, y + 0.5, z + 0.5, dust, 16, 3.4, 0.55, 1.0, 14);
     if (def.seed > 0 && Math.random() < def.seed) {
       this.seeds++;
+      this.activePlant = { name: 'Sown Seed', state: 'carry it to a shrine' };
       this.sfx.seed();
       this.particles.sparkle(x + 0.5, y + 0.9, z + 0.5, GOLD, 10);
       this.hud.toast('a sown seed', true);
@@ -312,6 +316,7 @@ class Game {
     this.sfx.plant();
     for (const p of points) this.particles.sparkle(p[0], p[1], p[2], TEAL, 12);
     this.particles.burst(site.pos[0], site.pos[1] + 1, site.pos[2], TEAL, 42, 4.6, 0.6, 1.8, 3);
+    this.activePlant = { name: site.name, state: 'blooming · keep it growing' };
     this.hud.toast(`${site.name} blooms`, true);
     this.refreshHud();
     if (this.bloom.complete) this.finishAt = this.time + 1.7;
@@ -361,13 +366,33 @@ class Game {
         }
       }
 
-      this.highlight = raycast(this.world, this.player.eye(), this.player.lookDir(), REACH);
+      this.highlight = this.pinnedHighlight ?? raycast(this.world, this.player.eye(), this.player.lookDir(), REACH);
+      if (this.shot) this.emitShotSparks(dt);
       this.refreshHud();
     } else if (this.state === 'paused') {
       this.highlight = null;
     }
 
     this.particles.update(dt);
+  }
+
+  /** Keep staged scenes alive: a pick striking crystal, or a drifting geode. */
+  emitShotSparks(dt) {
+    this.shotEmit += dt;
+    if (this.shotEmit < 0.09) return;
+    this.shotEmit = 0;
+    if (this.shot === 'cover' && this.pinnedHighlight) {
+      const h = this.pinnedHighlight;
+      this.particles.burst(h.x + 0.5, h.y + 0.5, h.z + 0.5, [0.66, 0.52, 0.98], 5, 1.9, 0.3, 0.8, 2);
+      this.particles.sparkle(h.x + 0.5, h.y + 0.8, h.z + 0.5, [1.0, 0.82, 0.35], 2);
+    } else if (this.shot === 'cave' && this.world.cave) {
+      const c = this.world.cave;
+      const a = this.time * 1.7;
+      const x = c.x + Math.cos(a * 3.1) * 4.4;
+      const y = c.y + Math.sin(a * 2.3) * 2.6;
+      const z = c.z + Math.sin(a * 3.7) * 4.4;
+      this.particles.sparkle(x + 0.5, y, z + 0.5, [0.66, 0.52, 0.98], 2);
+    }
   }
 
   /** A slow orbit above the rim while the title screen is up. */
@@ -406,12 +431,16 @@ class Game {
     }
     this.hud.update({
       timeLeft: this.timeLeft,
+      totalTime: CLOCK,
       done: this.bloom.count,
       nearest: near,
       bearing: this.bearingTo(near),
       prompt,
+      playerPos: this.player.pos,
+      yaw: this.player.yaw,
+      activePlant: this.activePlant,
     });
-    this.hud.setGoalStates(near ? near.site.id : null);
+    this.hud.setGoalStates(near ? near.site.id : null, this.player.pos);
     this.hud.updateCounts(this.carried, this.selected);
     this.hud.setSeeds(this.seeds);
   }
@@ -436,12 +465,16 @@ class Game {
       pitch: this.player.pitch,
       fov: 72,
     };
+    // golden hour: the sun sits low and warm over the island
+    const golden = this.shot === 'cover';
     this.renderer.render({
       camera,
       time: this.time,
       particles: this.particles.renderList(),
       highlight: this.state === 'playing' ? this.highlight : null,
       beams: this.beams(),
+      sun: golden ? [0.88, 0.12, -0.46] : undefined,
+      fogColor: golden ? [0.97, 0.74, 0.53] : undefined,
     });
     if (this.shot && !this.shotReady) {
       this.shotReady = true;

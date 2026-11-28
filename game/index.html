@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SOWSTONE — a flying-island voxel sandbox</title>
+<link rel="icon" href="data:,">
 <style>
   :root {
     --ink: #f7ecda;
@@ -54,16 +55,23 @@
     font-size: 9px; letter-spacing: 0.34em; text-transform: uppercase; color: var(--dim);
   }
 
-  .clockwrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .clock {
-    display: flex; align-items: baseline; gap: 9px;
-    padding: 8px 20px 9px; border-radius: 999px;
-    background: var(--panel); border: 1px solid var(--edge);
-    backdrop-filter: blur(10px); box-shadow: var(--shadow);
+  .clockwrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .clock-dial {
+    position: relative; width: 92px; height: 92px; display: grid; place-items: center;
+    filter: drop-shadow(0 10px 24px rgba(4, 6, 15, 0.55));
   }
-  .clock span { font-size: 25px; letter-spacing: 0.06em; font-weight: 600; }
-  .clock span.hurry { color: #ff9d8a; text-shadow: 0 0 16px rgba(255,120,90,.6); }
-  .clock em { font-size: 8px; letter-spacing: 0.26em; font-style: normal; color: var(--dim); max-width: 90px; line-height: 1.4; }
+  .clock-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .dial-track { fill: rgba(13, 16, 29, 0.62); stroke: rgba(255, 236, 202, 0.18); stroke-width: 6; }
+  .dial-fill {
+    fill: none; stroke: var(--amber); stroke-width: 6; stroke-linecap: round;
+    filter: drop-shadow(0 0 6px rgba(255, 202, 114, 0.7));
+    transition: stroke-dashoffset 0.35s linear, stroke 0.3s ease;
+  }
+  .dial-fill.hurry { stroke: #ff9d8a; filter: drop-shadow(0 0 7px rgba(255, 120, 90, 0.8)); }
+  .dial-center { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+  .dial-center #clock { font-size: 21px; letter-spacing: 0.04em; font-weight: 600; }
+  .dial-center #clock.hurry { color: #ff9d8a; text-shadow: 0 0 14px rgba(255, 120, 90, 0.6); }
+  .dial-center em { font-size: 6.5px; letter-spacing: 0.24em; text-transform: uppercase; font-style: normal; color: var(--dim); margin-top: 5px; }
 
   .goalsline { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
   .goalsline b { font-size: 26px; letter-spacing: 0.06em; font-weight: 600; }
@@ -118,18 +126,46 @@
   .seedpanel.bump { animation: bump 0.35s ease; }
   @keyframes bump { 40% { transform: scale(1.07); } }
 
+  .right-rail { display: flex; flex-direction: column; align-items: flex-end; }
   .goalcard {
-    padding: 13px 16px 14px; border-radius: 14px; width: 214px;
+    padding: 13px 16px 14px; border-radius: 14px; width: 236px;
     background: var(--panel); border: 1px solid var(--edge);
     backdrop-filter: blur(8px); box-shadow: var(--shadow);
   }
-  .goalcard h3 { margin: 0 0 9px; font-size: 9px; font-weight: 500; letter-spacing: 0.3em; text-transform: uppercase; color: var(--dim); }
-  .goalcard ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .goalcard h3, .mapcard h3, .plantcard h3 { margin: 0 0 9px; font-size: 9px; font-weight: 500; letter-spacing: 0.3em; text-transform: uppercase; color: var(--dim); }
+  .goalcard ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
   .goalcard li { display: flex; gap: 9px; align-items: center; font-size: 11px; letter-spacing: 0.06em; color: var(--dim); }
   .goalcard li .dot { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(255,236,202,.45); flex: 0 0 auto; }
+  .goalcard li .grow { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .goalcard li .gtext { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .goalcard li .gname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .goalcard li .gpct { font-size: 9px; letter-spacing: 0.04em; color: var(--dim); }
+  .goalcard .gbar { display: block; height: 3px; border-radius: 2px; background: rgba(255, 236, 202, 0.12); overflow: hidden; }
+  .goalcard .gbar i { display: block; height: 100%; width: 0; border-radius: 2px; background: linear-gradient(90deg, var(--amber-deep), var(--amber)); transition: width 0.35s ease; }
   .goalcard li.done { color: var(--ink); }
   .goalcard li.done .dot { background: var(--teal); border-color: var(--teal); box-shadow: 0 0 10px rgba(142, 240, 216, 0.8); }
+  .goalcard li.done .gpct { color: var(--teal); }
+  .goalcard li.done .gbar i { background: linear-gradient(90deg, #3fd0b0, var(--teal)); box-shadow: 0 0 8px rgba(142, 240, 216, 0.6); }
   .goalcard li.near .dot { background: var(--amber); border-color: var(--amber); }
+  .goalcard li.near .gbar i { box-shadow: 0 0 10px rgba(255, 202, 114, 0.7); }
+
+  .mapcard {
+    padding: 11px 12px 12px; border-radius: 14px; width: 214px;
+    background: var(--panel); border: 1px solid var(--edge);
+    backdrop-filter: blur(8px); box-shadow: var(--shadow);
+  }
+  .mapcard h3 { margin-bottom: 7px; }
+  .mapcard canvas { display: block; width: 150px; height: 150px; margin: 0 auto; border-radius: 50%; image-rendering: pixelated; }
+
+  .plantcard {
+    padding: 10px 14px 11px; border-radius: 14px; width: 214px;
+    background: var(--panel); border: 1px solid var(--edge);
+    backdrop-filter: blur(8px); box-shadow: var(--shadow);
+  }
+  .plantcard h3 { margin-bottom: 6px; }
+  .plantline { display: flex; flex-direction: column; gap: 3px; }
+  .plantline b { font-size: 14px; font-weight: 600; letter-spacing: 0.04em; color: var(--ink); }
+  .plantline span { font-size: 8.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--teal); }
 
   .bottom { display: flex; flex-direction: column; align-items: center; gap: 13px; }
   #prompt {
@@ -277,7 +313,16 @@
   <div class="topbar">
     <div class="brand"><b>SOW<i>STONE</i></b><small>flying island no. <span id="seedlabel">0000</span></small></div>
     <div class="clockwrap">
-      <div class="clock"><span id="clock" class="mono">15:00</span><em>until the island sleeps</em></div>
+      <div class="clock-dial">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="dial-track" cx="60" cy="60" r="52"></circle>
+          <circle class="dial-fill" id="dialArc" cx="60" cy="60" r="52"></circle>
+        </svg>
+        <div class="dial-center">
+          <span id="clock" class="mono">15:00</span>
+          <em>dusk in</em>
+        </div>
+      </div>
       <div class="compass"><div class="arrow" id="compassArrow"></div><span id="compassName">the island</span><span class="dist" id="compassDist">—</span></div>
     </div>
     <div class="goalsline">
@@ -294,16 +339,25 @@
         <b id="seedCount" class="mono">0</b>
         <span class="txt"><em>sown seeds</em><em id="seedHint" style="letter-spacing:.14em;color:rgba(247,236,218,.4)">mine stone to find them</em></span>
       </div>
-      <div class="goalcard">
-        <h3>the five blooms</h3>
-        <ul id="goalList"></ul>
+      <div class="mapcard">
+        <h3>island map</h3>
+        <canvas id="minimap" width="160" height="160" aria-label="top-down map of the island"></canvas>
+      </div>
+      <div class="plantcard">
+        <h3>active plant</h3>
+        <div class="plantline"><b id="plantName">—</b><span id="plantState">no seed in hand</span></div>
       </div>
     </div>
     <div class="bottom">
       <div id="prompt" hidden></div>
       <div id="hotbar"></div>
     </div>
-    <div style="width:214px"></div>
+    <div class="right-rail">
+      <div class="goalcard">
+        <h3>the five blooms</h3>
+        <ul id="goalList"></ul>
+      </div>
+    </div>
   </div>
 </div>
 <div id="crosshair" hidden></div>
@@ -324,7 +378,7 @@
     <span><b>1–6</b>blocks</span>
     <span><b>R</b>new island</span>
   </div>
-  <div class="title-foot"><span>15 minutes · 5 blooms</span><span>seed <b id="titleSeed">—</b></span></div>
+  <div class="title-foot"><span>v2 · 15 minutes · 5 blooms</span><span>seed <b id="titleSeed">—</b></span></div>
 </div>
 
 <div id="end">

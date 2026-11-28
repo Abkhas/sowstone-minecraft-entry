@@ -382,7 +382,7 @@ export class Renderer {
     this.buildChunk('floater' + this.chunks.size, get, 0, 0, 0, grid.w, grid.h, grid.d, offset);
   }
 
-  render({ camera, time, particles, highlight, beams, sun }) {
+  render({ camera, time, particles, highlight, beams, sun, fogColor }) {
     const gl = this.gl;
     const aspect = this.canvas.width / this.canvas.height;
     const proj = perspective((camera.fov * Math.PI) / 180, aspect, 0.08, 900);
@@ -414,7 +414,8 @@ export class Renderer {
     gl.useProgram(this.worldProg.program);
     gl.uniformMatrix4fv(this.worldProg.uniform.uViewProj, false, viewProj);
     gl.uniform3fv(this.worldProg.uniform.uCam, eye);
-    gl.uniform3f(this.worldProg.uniform.uFogColor, 0.76, 0.80, 0.92);
+    if (fogColor) gl.uniform3f(this.worldProg.uniform.uFogColor, fogColor[0], fogColor[1], fogColor[2]);
+    else gl.uniform3f(this.worldProg.uniform.uFogColor, 0.76, 0.80, 0.92);
     gl.uniform3f(this.worldProg.uniform.uFogTint, 0.96, 0.79, 0.68);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
