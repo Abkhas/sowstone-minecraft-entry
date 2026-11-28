@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOWSTONE — a flying-island voxel sandbox</title>
+<style>
+  :root {
+    --ink: #f7ecda;
+    --dim: rgba(247, 236, 218, 0.62);
+    --amber: #ffca72;
+    --amber-deep: #ff9f45;
+    --teal: #8ef0d8;
+    --violet: #b89dff;
+    --panel: rgba(15, 18, 32, 0.52);
+    --panel-strong: rgba(13, 16, 29, 0.72);
+    --edge: rgba(255, 236, 202, 0.16);
+    --shadow: 0 18px 48px rgba(4, 6, 15, 0.55);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #0b0f1d;
+    color: var(--ink); font-family: "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(130% 105% at 50% 42%, rgba(0,0,0,0) 52%, rgba(5, 8, 20, 0.55) 100%),
+      linear-gradient(180deg, rgba(5, 8, 20, 0.35) 0%, rgba(0,0,0,0) 22%);
+    mix-blend-mode: multiply;
+  }
+  .mono { font-variant-numeric: tabular-nums; }
+
+  /* ---------------- HUD ---------------- */
+  #hud {
+    position: fixed; inset: 0; pointer-events: none;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 20px 26px 18px;
+    opacity: 1; transition: opacity 0.5s ease;
+  }
+  #hud[hidden] { display: none; }
+  .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 18px; }
+
+  .brand { display: flex; flex-direction: column; gap: 4px; }
+  .brand b {
+    font-family: Georgia, "Palatino Linotype", serif; font-weight: 600;
+    font-size: 19px; letter-spacing: 0.38em; color: var(--ink);
+    text-shadow: 0 2px 10px rgba(0,0,0,.5);
+  }
+  .brand b i { font-style: normal; color: var(--amber); }
+  .brand small {
+    font-size: 9px; letter-spacing: 0.34em; text-transform: uppercase; color: var(--dim);
+  }
+
+  .clockwrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .clock {
+    display: flex; align-items: baseline; gap: 9px;
+    padding: 8px 20px 9px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--edge);
+    backdrop-filter: blur(10px); box-shadow: var(--shadow);
+  }
+  .clock span { font-size: 25px; letter-spacing: 0.06em; font-weight: 600; }
+  .clock span.hurry { color: #ff9d8a; text-shadow: 0 0 16px rgba(255,120,90,.6); }
+  .clock em { font-size: 8px; letter-spacing: 0.26em; font-style: normal; color: var(--dim); max-width: 90px; line-height: 1.4; }
+
+  .goalsline { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  .goalsline b { font-size: 26px; letter-spacing: 0.06em; font-weight: 600; }
+  .goalsline b i { font-style: normal; color: var(--amber); }
+  .goalsline small { font-size: 9px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--dim); }
+  .pips { display: flex; gap: 6px; margin-top: 3px; }
+  .pip { width: 22px; height: 4px; border-radius: 2px; background: rgba(255, 236, 202, 0.2); }
+  .pip.on { background: var(--amber); box-shadow: 0 0 12px rgba(255, 202, 114, 0.8); }
+
+  .compass {
+    align-self: center; margin-top: 12px;
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 16px 7px 9px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--edge);
+    backdrop-filter: blur(8px);
+    font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink);
+  }
+  .compass .arrow {
+    width: 20px; height: 20px; display: grid; place-items: center;
+    color: #10131f;
+  }
+  .compass .arrow::before {
+    content: ""; display: block; width: 0; height: 0;
+    border-left: 5px solid transparent; border-right: 5px solid transparent;
+    border-bottom: 11px solid var(--amber);
+    filter: drop-shadow(0 0 6px rgba(255, 202, 114, 0.8));
+    transform-origin: 50% 60%;
+  }
+  .compass .dist { color: var(--amber); letter-spacing: 0.08em; }
+
+  .left-rail { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  .seedpanel {
+    display: flex; align-items: center; gap: 11px;
+    padding: 9px 16px 9px 10px; border-radius: 14px;
+    background: var(--panel); border: 1px solid var(--edge);
+    backdrop-filter: blur(8px); box-shadow: var(--shadow);
+  }
+  .seed-glyph {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: radial-gradient(circle at 50% 40%, #ffe7a8, #ffb64d 52%, #9a5a1d 100%);
+    box-shadow: inset 0 -2px 5px rgba(60, 25, 0, 0.55), 0 0 16px rgba(255, 190, 90, 0.55);
+    position: relative;
+  }
+  .seed-glyph::after {
+    content: ""; position: absolute; inset: 7px 10px auto 11px; height: 10px;
+    border-radius: 60% 40% 55% 45%; background: #5d3a18; opacity: .55;
+    transform: rotate(-18deg);
+  }
+  .seedpanel b { font-size: 22px; font-weight: 600; }
+  .seedpanel span.txt { display: flex; flex-direction: column; gap: 2px; }
+  .seedpanel em { font-style: normal; font-size: 8px; letter-spacing: 0.28em; text-transform: uppercase; color: var(--dim); }
+  .seedpanel.bump { animation: bump 0.35s ease; }
+  @keyframes bump { 40% { transform: scale(1.07); } }
+
+  .goalcard {
+    padding: 13px 16px 14px; border-radius: 14px; width: 214px;
+    background: var(--panel); border: 1px solid var(--edge);
+    backdrop-filter: blur(8px); box-shadow: var(--shadow);
+  }
+  .goalcard h3 { margin: 0 0 9px; font-size: 9px; font-weight: 500; letter-spacing: 0.3em; text-transform: uppercase; color: var(--dim); }
+  .goalcard ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .goalcard li { display: flex; gap: 9px; align-items: center; font-size: 11px; letter-spacing: 0.06em; color: var(--dim); }
+  .goalcard li .dot { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(255,236,202,.45); flex: 0 0 auto; }
+  .goalcard li.done { color: var(--ink); }
+  .goalcard li.done .dot { background: var(--teal); border-color: var(--teal); box-shadow: 0 0 10px rgba(142, 240, 216, 0.8); }
+  .goalcard li.near .dot { background: var(--amber); border-color: var(--amber); }
+
+  .bottom { display: flex; flex-direction: column; align-items: center; gap: 13px; }
+  #prompt {
+    padding: 8px 17px; border-radius: 999px;
+    background: rgba(20, 16, 33, 0.78); border: 1px solid rgba(255, 202, 114, 0.55);
+    font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--ink); box-shadow: 0 0 30px rgba(255, 180, 90, 0.25);
+    animation: breathe 2.2s ease-in-out infinite;
+  }
+  #prompt[hidden] { display: none; }
+  #prompt b { color: var(--amber); }
+  @keyframes breathe { 50% { box-shadow: 0 0 42px rgba(255, 180, 90, 0.42); } }
+
+  #hotbar { display: flex; gap: 8px; padding: 7px; border-radius: 16px; background: rgba(11, 14, 26, 0.42); border: 1px solid rgba(255,236,202,0.1); backdrop-filter: blur(8px); }
+  .slot {
+    width: 52px; height: 56px; border-radius: 10px; position: relative;
+    background: rgba(20, 23, 38, 0.6); border: 1px solid rgba(255, 236, 202, 0.12);
+    display: grid; place-items: center; transition: transform .12s ease, border-color .12s ease;
+  }
+  .slot canvas { width: 32px; height: 32px; image-rendering: pixelated; border-radius: 3px; filter: drop-shadow(0 4px 6px rgba(0,0,0,.4)); }
+  .slot .num { position: absolute; top: 3px; left: 6px; font-size: 8px; color: var(--dim); letter-spacing: .1em; }
+  .slot .cnt { position: absolute; bottom: 3px; right: 6px; font-size: 10px; color: var(--ink); text-shadow: 0 1px 4px #000; }
+  .slot.sel { border-color: var(--amber); background: rgba(56, 43, 26, 0.7); box-shadow: 0 0 22px rgba(255, 190, 100, 0.24), inset 0 0 18px rgba(255, 190, 100, 0.1); transform: translateY(-4px); }
+  .slot.empty canvas { opacity: .3; }
+
+  #crosshair {
+    position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+    pointer-events: none; opacity: .9;
+  }
+  #crosshair::before, #crosshair::after { content: ""; position: absolute; background: rgba(255, 245, 228, 0.9); box-shadow: 0 0 5px rgba(0,0,0,.7); }
+  #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+  #crosshair::after { top: 8px; left: 0; height: 2px; width: 18px; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 148px; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 7px; pointer-events: none;
+  }
+  .toastline {
+    padding: 6px 15px; border-radius: 999px; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+    background: rgba(12, 15, 28, 0.75); border: 1px solid rgba(255, 236, 202, 0.18);
+    animation: toastin .3s ease both;
+  }
+  .toastline.big { color: var(--amber); border-color: rgba(255,202,114,.5); }
+  .toastline.out { animation: toastout .5s ease both; }
+  @keyframes toastin { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes toastout { to { opacity: 0; transform: translateY(-6px); } }
+
+  /* ---------------- Title ---------------- */
+  #title {
+    position: fixed; inset: 0; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 6vh 24px 5vh; text-align: center;
+    background:
+      linear-gradient(180deg, rgba(6, 9, 22, 0.62) 0%, rgba(6, 9, 22, 0.05) 34%, rgba(6, 9, 22, 0.08) 62%, rgba(6, 9, 22, 0.72) 100%);
+    transition: opacity .6s ease;
+  }
+  #title[hidden] { display: none; }
+  #title .eyebrow { font-size: 10px; letter-spacing: 0.62em; text-transform: uppercase; color: rgba(255, 240, 214, 0.72); margin-bottom: 20px; animation: fadein 1.4s .2s both; }
+  #title .eyebrow b { color: var(--teal); font-weight: 500; }
+  .logo {
+    margin: 0; font-family: Georgia, "Palatino Linotype", "Times New Roman", serif;
+    font-weight: 500; font-size: clamp(52px, 9.4vw, 142px); line-height: .95;
+    letter-spacing: 0.14em; padding-left: 0.14em; color: transparent;
+    filter: drop-shadow(0 8px 30px rgba(255, 168, 92, 0.26)) drop-shadow(0 2px 2px rgba(20, 10, 30, 0.5));
+    animation: fadeup 1.5s .1s cubic-bezier(.2,.7,.2,1) both;
+  }
+  /* each letter carries its own gradient: Chrome does not clip a parent's
+     background to the glyphs of animated inline-block children */
+  .logo span {
+    display: inline-block;
+    background: linear-gradient(178deg, #fff6e2 8%, #ffd48a 38%, #e9a15f 64%, #9a6a9e 96%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: letterin 1.7s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .logo span:nth-child(1) { animation-delay: .10s; }
+  .logo span:nth-child(2) { animation-delay: .18s; }
+  .logo span:nth-child(3) { animation-delay: .26s; }
+  .logo span:nth-child(4) { animation-delay: .34s; }
+  .logo span:nth-child(5) { animation-delay: .42s; }
+  .logo span:nth-child(6) { animation-delay: .50s; }
+  .logo span:nth-child(7) { animation-delay: .58s; }
+  .logo span:nth-child(8) { animation-delay: .66s; }
+  @keyframes letterin { from { opacity: 0; transform: translateY(26px) scale(.97); filter: blur(6px); } }
+  @keyframes fadeup { from { opacity: 0; transform: translateY(30px); } }
+  @keyframes fadein { from { opacity: 0; } }
+  .tagline { margin: 22px 0 0; font-size: clamp(13px, 1.4vw, 17px); letter-spacing: 0.14em; color: rgba(255, 243, 222, 0.82); animation: fadeup 1.6s .5s both; }
+  .tagline i { font-style: normal; color: var(--amber); }
+  .title-rule { width: min(420px, 62vw); height: 1px; margin: 30px 0 26px; background: linear-gradient(90deg, transparent, rgba(255, 220, 160, 0.55), transparent); animation: fadein 2s .8s both; }
+  .cta {
+    display: inline-flex; align-items: center; gap: 14px;
+    padding: 14px 30px; border-radius: 999px;
+    border: 1px solid rgba(255, 208, 130, 0.6);
+    background: linear-gradient(180deg, rgba(255, 206, 128, 0.16), rgba(255, 160, 80, 0.06));
+    box-shadow: 0 0 0 1px rgba(255, 220, 160, 0.08) inset, 0 0 46px rgba(255, 170, 90, 0.22);
+    font-size: 12px; letter-spacing: 0.32em; text-transform: uppercase; color: #fff3dd;
+    animation: breathe2 3s ease-in-out infinite, fadein 1.4s 1s both;
+  }
+  .cta .key { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+  @keyframes breathe2 { 50% { box-shadow: 0 0 70px rgba(255, 170, 90, 0.42), inset 0 0 0 1px rgba(255, 220, 160, 0.14); } }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; margin-top: 28px; max-width: 720px; animation: fadein 1.6s 1.15s both; }
+  .controls span { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(255, 240, 216, 0.6); }
+  .controls span b { display: inline-block; color: var(--ink); font-weight: 500; padding: 2px 7px; margin-right: 7px; border: 1px solid rgba(255, 236, 202, 0.28); border-radius: 4px; letter-spacing: 0.1em; font-size: 9px; }
+  .title-foot { position: absolute; bottom: 22px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 30px; font-size: 8px; letter-spacing: 0.3em; text-transform: uppercase; color: rgba(255, 240, 216, 0.38); animation: fadein 2s 1.4s both; }
+  .title-foot b { color: rgba(255, 240, 216, 0.6); font-weight: 500; }
+
+  /* ---------------- End / pause ---------------- */
+  #end {
+    position: fixed; inset: 0; display: none; place-items: center; text-align: center;
+    background: radial-gradient(90% 80% at 50% 45%, rgba(10, 14, 30, 0.42), rgba(6, 8, 18, 0.86));
+    backdrop-filter: blur(3px); cursor: pointer;
+  }
+  #end.show { display: grid; animation: fadein .7s both; }
+  .endcard { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 20px; max-width: 660px; }
+  .endcard .kicker { font-size: 10px; letter-spacing: 0.5em; text-transform: uppercase; color: var(--dim); }
+  .endcard h2 {
+    margin: 0; font-family: Georgia, serif; font-weight: 500; font-size: clamp(38px, 6vw, 74px);
+    letter-spacing: 0.1em; line-height: 1.02;
+    background: linear-gradient(180deg, #fff7e7, #ffcb7c 58%, #d6905f);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 24px rgba(255, 160, 80, 0.3));
+  }
+  #end.lose .endcard h2 { background: linear-gradient(180deg, #e6ecff, #9aa8d8 60%, #6c76a8); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 6px 24px rgba(120, 140, 220, 0.25)); }
+  .stats { display: flex; gap: 34px; margin-top: 4px; }
+  .stats div { display: flex; flex-direction: column; gap: 4px; }
+  .stats b { font-size: 24px; font-weight: 600; }
+  .stats small { font-size: 8px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--dim); }
+  .endcard .again { margin-top: 10px; font-size: 10px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--amber); }
+  .endcard .again span { color: var(--dim); }
+
+  #pause {
+    position: fixed; inset: 0; display: none; place-items: center;
+    background: rgba(6, 9, 20, 0.62); backdrop-filter: blur(4px); cursor: pointer;
+  }
+  #pause.show { display: grid; }
+  #pause div { text-align: center; display: flex; flex-direction: column; gap: 12px; }
+  #pause b { font-family: Georgia, serif; font-weight: 500; font-size: 30px; letter-spacing: 0.22em; }
+  #pause small { font-size: 9px; letter-spacing: 0.34em; text-transform: uppercase; color: var(--dim); }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="SOWSTONE: a voxel flying island where you mine seeds and plant them at five old shrines"></canvas>
+<div id="vignette"></div>
+
+<div id="hud" hidden>
+  <div class="topbar">
+    <div class="brand"><b>SOW<i>STONE</i></b><small>flying island no. <span id="seedlabel">0000</span></small></div>
+    <div class="clockwrap">
+      <div class="clock"><span id="clock" class="mono">15:00</span><em>until the island sleeps</em></div>
+      <div class="compass"><div class="arrow" id="compassArrow"></div><span id="compassName">the island</span><span class="dist" id="compassDist">—</span></div>
+    </div>
+    <div class="goalsline">
+      <b><span id="goalCount">0</span><i>/5</i></b>
+      <small>shrines bloomed</small>
+      <div class="pips" id="goalPips"></div>
+    </div>
+  </div>
+
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px;">
+    <div class="left-rail">
+      <div class="seedpanel" id="seedPanel">
+        <div class="seed-glyph"></div>
+        <b id="seedCount" class="mono">0</b>
+        <span class="txt"><em>sown seeds</em><em id="seedHint" style="letter-spacing:.14em;color:rgba(247,236,218,.4)">mine stone to find them</em></span>
+      </div>
+      <div class="goalcard">
+        <h3>the five blooms</h3>
+        <ul id="goalList"></ul>
+      </div>
+    </div>
+    <div class="bottom">
+      <div id="prompt" hidden></div>
+      <div id="hotbar"></div>
+    </div>
+    <div style="width:214px"></div>
+  </div>
+</div>
+<div id="crosshair" hidden></div>
+<div id="toast"></div>
+
+<div id="title">
+  <div class="eyebrow">a sandbox adrift in the <b>sky</b></div>
+  <h1 class="logo" aria-label="SOWSTONE"><span>S</span><span>O</span><span>W</span><span>S</span><span>T</span><span>O</span><span>N</span><span>E</span></h1>
+  <p class="tagline">Mine the stone. Find the <i>seeds</i>. Wake five sleeping shrines.</p>
+  <div class="title-rule"></div>
+  <div class="cta"><span class="key"></span> click to wake the island</div>
+  <div class="controls">
+    <span><b>WASD</b>walk</span>
+    <span><b>MOUSE</b>look</span>
+    <span><b>LMB</b>mine</span>
+    <span><b>RMB</b>place</span>
+    <span><b>E</b>plant seed</span>
+    <span><b>1–6</b>blocks</span>
+    <span><b>R</b>new island</span>
+  </div>
+  <div class="title-foot"><span>15 minutes · 5 blooms</span><span>seed <b id="titleSeed">—</b></span></div>
+</div>
+
+<div id="end">
+  <div class="endcard">
+    <div class="kicker" id="endKicker">the island is awake</div>
+    <h2 id="endTitle">SOWSTONE<br>BLOOMS</h2>
+    <div class="stats">
+      <div><b id="endTime">—</b><small>time to spare</small></div>
+      <div><b id="endSeeds">0</b><small>seeds planted</small></div>
+      <div><b id="endMined">0</b><small>blocks mined</small></div>
+    </div>
+    <div class="again"><span>press</span> R <span>or click</span> — a new island</div>
+  </div>
+</div>
+
+<div id="pause"><div><b>THE WIND WAITS</b><small>click to return to the island</small></div></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
